@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Стоимость пикселя — экономическая модель ИИ-видеонаблюдения</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300..700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ===== DESIGN TOKENS ===== */
+:root, [data-theme="light"] {
+  --color-bg: #f7f6f2;
+  --color-surface: #f9f8f5;
+  --color-surface-2: #fbfbf9;
+  --color-surface-offset: #f3f0ec;
+  --color-divider: #dcd9d5;
+  --color-border: #d4d1ca;
+  --color-text: #28251d;
+  --color-text-muted: #7a7974;
+  --color-text-faint: #bab9b4;
+  --color-primary: #01696f;
+  --color-primary-hover: #0c4e54;
+  --color-primary-highlight: #cedcd8;
+  --color-success: #437a22;
+  --color-success-highlight: #d4dfcc;
+  --color-warning: #964219;
+  --color-warning-highlight: #ddcfc6;
+  --color-error: #a12c7b;
+  --color-error-highlight: #e0ced7;
+  --color-orange: #da7101;
+  --color-gold: #d19900;
+  --color-blue: #006494;
+  --shadow-sm: 0 1px 2px oklch(0.2 0.01 80 / 0.06);
+  --shadow-md: 0 4px 12px oklch(0.2 0.01 80 / 0.08);
+  --shadow-lg: 0 12px 32px oklch(0.2 0.01 80 / 0.12);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+  --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+  --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+  --text-2xl: clamp(2rem, 1.2rem + 2.5vw, 3.5rem);
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+  --space-12: 3rem; --space-16: 4rem;
+}
+[data-theme="dark"] {
+  --color-bg: #171614;
+  --color-surface: #1c1b19;
+  --color-surface-2: #201f1d;
+  --color-surface-offset: #1d1c1a;
+  --color-divider: #262523;
+  --color-border: #393836;
+  --color-text: #cdccca;
+  --color-text-muted: #797876;
+  --color-text-faint: #5a5957;
+  --color-primary: #4f98a3;
+  --color-primary-hover: #227f8b;
+  --color-primary-highlight: #313b3b;
+  --color-success: #6daa45;
+  --color-success-highlight: #3a4435;
+  --color-warning: #bb653b;
+  --color-warning-highlight: #564942;
+  --color-error: #d163a7;
+  --color-error-highlight: #4c3d46;
+  --color-orange: #fdab43;
+  --color-gold: #e8af34;
+  --color-blue: #5591c7;
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2);
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.3);
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.4);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: none; }
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+img { display: block; max-width: 100%; }
+button { cursor: pointer; background: none; border: none; font: inherit; color: inherit; }
+a, button, input, select { transition: color 180ms cubic-bezier(0.16,1,0.3,1), background 180ms cubic-bezier(0.16,1,0.3,1), border-color 180ms cubic-bezier(0.16,1,0.3,1), box-shadow 180ms cubic-bezier(0.16,1,0.3,1); }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: var(--radius-sm); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* ===== LAYOUT ===== */
+.app-header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-3) var(--space-6);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-4);
+}
+.logo {
+  display: flex; align-items: center; gap: var(--space-3);
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-text);
+  text-decoration: none;
+}
+.logo svg { color: var(--color-primary); flex-shrink: 0; }
+.header-right { display: flex; align-items: center; gap: var(--space-3); }
+.theme-toggle {
+  width: 36px; height: 36px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--color-text-muted); background: transparent;
+  border: 1px solid var(--color-border);
+}
+.theme-toggle:hover { background: var(--color-surface-offset); color: var(--color-text); }
+
+.page-hero {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-10) var(--space-6) var(--space-8);
+  text-align: center;
+}
+.hero-eyebrow {
+  display: inline-block;
+  font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--color-primary); background: var(--color-primary-highlight);
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+  margin-bottom: var(--space-4);
+}
+.hero-title {
+  font-size: var(--text-xl); font-weight: 700; line-height: 1.15;
+  color: var(--color-text); margin-bottom: var(--space-3);
+}
+.hero-subtitle {
+  font-size: var(--text-base); color: var(--color-text-muted);
+  max-width: 60ch; margin: 0 auto;
+}
+
+.main-layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  min-height: calc(100dvh - 57px - 130px);
+}
+@media (max-width: 900px) { .main-layout { grid-template-columns: 1fr; } }
+
+/* ===== CONTROLS PANEL ===== */
+.controls-panel {
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  padding: var(--space-6);
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--space-6);
+}
+.section-label {
+  font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-text-faint); margin-bottom: var(--space-4);
+  padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-divider);
+}
+
+.control-group { display: flex; flex-direction: column; gap: var(--space-4); }
+.control-row { display: flex; flex-direction: column; gap: var(--space-2); }
+.control-label {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: var(--text-sm); font-weight: 500; color: var(--color-text);
+}
+.control-label-hint { font-size: var(--text-xs); color: var(--color-text-faint); font-weight: 400; }
+.control-value {
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-highlight);
+  padding: 2px 6px; border-radius: var(--radius-sm);
+  min-width: 3.5ch; text-align: right;
+}
+
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 99px;
+  background: var(--color-surface-offset);
+  outline: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--color-primary); cursor: pointer;
+  border: 2px solid var(--color-bg);
+  box-shadow: 0 0 0 1px var(--color-primary);
+  transition: transform 150ms;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+.radio-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.radio-option {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); cursor: pointer;
+  transition: border-color 180ms, background 180ms;
+  font-size: var(--text-sm);
+}
+.radio-option:hover { border-color: var(--color-primary); background: var(--color-primary-highlight); }
+.radio-option input[type="radio"] { accent-color: var(--color-primary); width: 16px; height: 16px; }
+.radio-option.selected { border-color: var(--color-primary); background: var(--color-primary-highlight); }
+.radio-option .ro-label { font-weight: 500; flex: 1; }
+.radio-option .ro-badge {
+  font-size: var(--text-xs); font-family: var(--font-mono);
+  color: var(--color-text-muted); background: var(--color-surface-offset);
+  padding: 1px 5px; border-radius: var(--radius-sm);
+}
+
+.checkbox-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); cursor: pointer;
+  font-size: var(--text-sm);
+}
+.checkbox-row input[type="checkbox"] { accent-color: var(--color-primary); width: 16px; height: 16px; }
+.checkbox-row:hover { border-color: var(--color-primary); background: var(--color-primary-highlight); }
+
+/* ===== RESULTS PANEL ===== */
+.results-panel {
+  padding: var(--space-6);
+  display: flex; flex-direction: column; gap: var(--space-6);
+  overflow-y: auto;
+}
+
+/* KPI CARDS */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-4);
+}
+.kpi-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-sm);
+  display: flex; flex-direction: column; gap: var(--space-1);
+}
+.kpi-label { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 500; letter-spacing: 0.03em; }
+.kpi-value {
+  font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.1; color: var(--color-text);
+  font-family: var(--font-mono);
+}
+.kpi-unit { font-size: var(--text-xs); color: var(--color-text-muted); }
+.kpi-delta {
+  font-size: var(--text-xs); font-weight: 600;
+  font-family: var(--font-mono);
+}
+.kpi-delta.good { color: var(--color-success); }
+.kpi-delta.warn { color: var(--color-warning); }
+.kpi-delta.bad { color: var(--color-error); }
+
+/* SECTION HEADERS */
+.section-header {
+  display: flex; align-items: baseline; gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.section-title {
+  font-size: var(--text-lg); font-weight: 700; color: var(--color-text);
+}
+.section-badge {
+  font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--color-text-muted); background: var(--color-surface-offset);
+  padding: 2px 8px; border-radius: var(--radius-full);
+}
+
+/* ANALYSIS CARDS */
+.analysis-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-4);
+}
+.analysis-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+.analysis-card h3 { font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-3); color: var(--color-text); }
+.chart-wrap { position: relative; height: 200px; }
+
+/* PIXEL DECOMPOSITION VISUAL */
+.pixel-bar-wrap { display: flex; flex-direction: column; gap: var(--space-2); }
+.pixel-bar-row { display: flex; align-items: center; gap: var(--space-3); }
+.pixel-bar-label { font-size: var(--text-xs); color: var(--color-text-muted); width: 100px; text-align: right; flex-shrink: 0; }
+.pixel-bar-track { flex: 1; height: 22px; background: var(--color-surface-offset); border-radius: var(--radius-sm); overflow: hidden; position: relative; }
+.pixel-bar-fill { height: 100%; border-radius: var(--radius-sm); transition: width 0.5s cubic-bezier(0.16,1,0.3,1); position: relative; display: flex; align-items: center; padding-left: var(--space-2); }
+.pixel-bar-val { font-size: var(--text-xs); font-family: var(--font-mono); font-weight: 600; color: white; white-space: nowrap; }
+
+/* DECISION VERDICT */
+.verdict-box {
+  border-radius: var(--radius-xl); padding: var(--space-5) var(--space-6);
+  border: 2px solid;
+  display: flex; flex-direction: column; gap: var(--space-3);
+}
+.verdict-box.go { border-color: var(--color-success); background: var(--color-success-highlight); }
+.verdict-box.warn { border-color: var(--color-warning); background: var(--color-warning-highlight); }
+.verdict-box.stop { border-color: var(--color-error); background: var(--color-error-highlight); }
+.verdict-icon { font-size: 2rem; }
+.verdict-title { font-size: var(--text-lg); font-weight: 700; }
+.verdict-body { font-size: var(--text-sm); color: var(--color-text-muted); max-width: 72ch; }
+
+/* BREAKDOWN TABLE */
+.breakdown-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.breakdown-table th {
+  text-align: left; padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--color-text-faint); border-bottom: 1px solid var(--color-divider);
+}
+.breakdown-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+  font-variant-numeric: tabular-nums;
+}
+.breakdown-table td.num { font-family: var(--font-mono); text-align: right; }
+.breakdown-table tr:last-child td { border-bottom: none; font-weight: 700; }
+.breakdown-table td.highlight { color: var(--color-primary); }
+
+/* QUANTIZATION TABLE */
+.quant-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-top: var(--space-3); }
+.quant-table th { text-align: left; padding: var(--space-2) var(--space-3); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-faint); border-bottom: 1px solid var(--color-divider); }
+.quant-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-divider); font-variant-numeric: tabular-nums; }
+.quant-table .active-row { background: var(--color-primary-highlight); font-weight: 600; }
+.quant-table td.green { color: var(--color-success); font-family: var(--font-mono); }
+.quant-table td.red { color: var(--color-error); font-family: var(--font-mono); }
+.quant-table td.mono { font-family: var(--font-mono); }
+
+/* SCENARIO PILLS */
+.scenario-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.scenario-pill {
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
+  font-size: var(--text-sm); font-weight: 500; cursor: pointer;
+  border: 1px solid var(--color-border); background: var(--color-surface);
+  color: var(--color-text-muted);
+  transition: all 180ms;
+}
+.scenario-pill:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.scenario-pill.active { background: var(--color-primary); color: white; border-color: var(--color-primary); }
+
+/* EXPLANATION BLOCK */
+.explainer {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  line-height: 1.7;
+}
+.explainer strong { color: var(--color-text); }
+.explainer code {
+  font-family: var(--font-mono); font-size: var(--text-xs);
+  background: var(--color-surface-offset); padding: 1px 5px; border-radius: var(--radius-sm);
+  color: var(--color-primary);
+}
+
+/* FULL WIDTH SECTION */
+.full-section { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-sm); }
+
+/* ROI TIMELINE */
+.roi-timeline { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.roi-row { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+.roi-year { font-family: var(--font-mono); font-weight: 600; width: 52px; flex-shrink: 0; }
+.roi-bar-track { flex: 1; height: 28px; background: var(--color-surface-offset); border-radius: var(--radius-sm); overflow: hidden; position: relative; }
+.roi-bar-fill { height: 100%; border-radius: var(--radius-sm); display: flex; align-items: center; padding-left: var(--space-2); transition: width 0.6s cubic-bezier(0.16,1,0.3,1); }
+.roi-bar-text { font-size: var(--text-xs); font-family: var(--font-mono); font-weight: 700; color: white; white-space: nowrap; }
+.roi-status { font-size: var(--text-xs); font-weight: 600; width: 90px; flex-shrink: 0; text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <a class="logo" href="#">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-label="Logo" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" opacity="1"/>
+      <rect x="16" y="2" width="10" height="10" rx="2" fill="currentColor" opacity="0.5"/>
+      <rect x="2" y="16" width="10" height="10" rx="2" fill="currentColor" opacity="0.5"/>
+      <rect x="16" y="16" width="10" height="10" rx="2" fill="currentColor" opacity="0.25"/>
+    </svg>
+    <span>Стоимость пикселя</span>
+  </a>
+  <div class="header-right">
+    <button class="theme-toggle" data-theme-toggle aria-label="Переключить тему">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- HERO -->
+<div class="page-hero">
+  <div class="hero-eyebrow">Интерактивная лекция</div>
+  <h1 class="hero-title">Экономическая модель ИИ-видеонаблюдения</h1>
+  <p class="hero-subtitle">Каждый пиксель, каждый кадр, каждый байт — стоит денег. Здесь это считается в реальном времени.</p>
+</div>
+
+<!-- SCENARIOS -->
+<div style="padding: var(--space-4) var(--space-6); background: var(--color-surface); border-bottom: 1px solid var(--color-border);">
+  <div style="display:flex; align-items:center; gap: var(--space-4); flex-wrap:wrap;">
+    <span style="font-size:var(--text-xs); color:var(--color-text-muted); font-weight:600; letter-spacing:0.06em; text-transform:uppercase;">Сценарий:</span>
+    <div class="scenario-pills">
+      <button class="scenario-pill active" data-scenario="small">Малый склад (8 камер)</button>
+      <button class="scenario-pill" data-scenario="medium">Производство (32 камеры)</button>
+      <button class="scenario-pill" data-scenario="large">Стройка (64 камеры)</button>
+      <button class="scenario-pill" data-scenario="custom">Ручная настройка</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout">
+
+  <!-- CONTROLS -->
+  <aside class="controls-panel">
+
+    <div>
+      <div class="section-label">📹 Конфигурация камер</div>
+      <div class="control-group">
+        <div class="control-row">
+          <div class="control-label">
+            <span>Количество камер</span>
+            <span class="control-value" id="val-cameras">8</span>
+          </div>
+          <input type="range" id="ctrl-cameras" min="1" max="128" step="1" value="8">
+        </div>
+        <div class="control-row">
+          <div class="control-label">
+            <span>FPS (кадров/сек)</span>
+            <span class="control-value" id="val-fps">15</span>
+          </div>
+          <input type="range" id="ctrl-fps" min="1" max="60" step="1" value="15">
+        </div>
+        <div class="control-row">
+          <div class="control-label">
+            <span>Анализировать каждый N-й кадр</span>
+            <span class="control-value" id="val-skip">3</span>
+          </div>
+          <input type="range" id="ctrl-skip" min="1" max="30" step="1" value="3">
+        </div>
+        <div>
+          <div class="control-label" style="margin-bottom: var(--space-2);">Разрешение</div>
+          <div class="radio-group" id="ctrl-resolution">
+            <label class="radio-option"><input type="radio" name="res" value="640x480"> <span class="ro-label">480p (640×480)</span> <span class="ro-badge">307K px</span></label>
+            <label class="radio-option selected"><input type="radio" name="res" value="1280x720" checked> <span class="ro-label">720p (1280×720)</span> <span class="ro-badge">922K px</span></label>
+            <label class="radio-option"><input type="radio" name="res" value="1920x1080"> <span class="ro-label">1080p (1920×1080)</span> <span class="ro-badge">2.1M px</span></label>
+            <label class="radio-option"><input type="radio" name="res" value="3840x2160"> <span class="ro-label">4K (3840×2160)</span> <span class="ro-badge">8.3M px</span></label>
+          </div>
+        </div>
+        <div>
+          <div class="control-label" style="margin-bottom: var(--space-2);">Цветовое пространство</div>
+          <div class="radio-group" id="ctrl-colorspace">
+            <label class="radio-option selected"><input type="radio" name="cs" value="3" checked> <span class="ro-label">RGB (цвет)</span> <span class="ro-badge">3 байта/px</span></label>
+            <label class="radio-option"><input type="radio" name="cs" value="1"> <span class="ro-label">Grayscale (ч/б)</span> <span class="ro-badge">1 байт/px</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">🤖 Модель и железо</div>
+      <div class="control-group">
+        <div>
+          <div class="control-label" style="margin-bottom: var(--space-2);">Квантизация</div>
+          <div class="radio-group" id="ctrl-quant">
+            <label class="radio-option"><input type="radio" name="quant" value="fp32"> <span class="ro-label">FP32 (оригинал)</span> <span class="ro-badge">100% ресурс</span></label>
+            <label class="radio-option selected"><input type="radio" name="quant" value="int8" checked> <span class="ro-label">INT8 (квантизован)</span> <span class="ro-badge">~25% ресурс</span></label>
+            <label class="radio-option"><input type="radio" name="quant" value="int4"> <span class="ro-label">INT4 (агрессивная)</span> <span class="ro-badge">~12% ресурс</span></label>
+          </div>
+        </div>
+        <div>
+          <div class="control-label" style="margin-bottom: var(--space-2);">Тип аппаратной платформы</div>
+          <div class="radio-group" id="ctrl-hw">
+            <label class="radio-option"><input type="radio" name="hw" value="cpu"> <span class="ro-label">CPU сервер</span> <span class="ro-badge">Нет затрат на ускоритель</span></label>
+            <label class="radio-option"><input type="radio" name="hw" value="hailo"> <span class="ro-label">Hailo-8 ASIC</span> <span class="ro-badge">~5 000 ₽/шт</span></label>
+            <label class="radio-option selected"><input type="radio" name="hw" value="jetson" checked> <span class="ro-label">Jetson Orin NX</span> <span class="ro-badge">~35 000 ₽/шт</span></label>
+            <label class="radio-option"><input type="radio" name="hw" value="gpu_server"> <span class="ro-label">GPU-сервер (L4)</span> <span class="ro-badge">~250 000 ₽/шт</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">💰 Экономика</div>
+      <div class="control-group">
+        <div class="control-row">
+          <div class="control-label">
+            <span>Стоимость электричества</span>
+            <span class="control-value" id="val-elec">5</span>
+          </div>
+          <input type="range" id="ctrl-elec" min="3" max="25" step="0.5" value="5">
+          <span class="control-label-hint">₽/кВт·ч (Россия: 4–7, ЦОД: 10–20)</span>
+        </div>
+        <div class="control-row">
+          <div class="control-label">
+            <span>Стоимость охранника (₽/мес)</span>
+            <span class="control-value" id="val-guard">45</span>
+          </div>
+          <input type="range" id="ctrl-guard" min="20" max="200" step="5" value="45">
+          <span class="control-label-hint">тыс. ₽/месяц на 1 зону</span>
+        </div>
+        <div class="control-row">
+          <div class="control-label">
+            <span>Зон/охранников без системы</span>
+            <span class="control-value" id="val-zones">3</span>
+          </div>
+          <input type="range" id="ctrl-zones" min="1" max="20" step="1" value="3">
+        </div>
+        <div class="control-row">
+          <div class="control-label">
+            <span>Разработка и интеграция (ч)</span>
+            <span class="control-value" id="val-devhours">200</span>
+          </div>
+          <input type="range" id="ctrl-devhours" min="40" max="1000" step="10" value="200">
+          <span class="control-label-hint">×3 500 ₽/ч = стоимость разработки</span>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Срок хранения архива</span>
+            <span class="control-value" id="val-retention">30</span>
+          </div>
+          <input type="range" id="ctrl-retention" min="7" max="90" step="1" value="30">
+          <span class="control-label-hint">дней (7–90, типично: 14–30)</span>
+        </div>
+
+        <div class="control-row" style="margin-top: var(--space-2);">
+          <div class="control-label" style="margin-bottom: var(--space-2);">Кодек записи</div>
+          <div class="radio-group" id="ctrl-codec">
+            <label class="radio-option selected">
+              <input type="radio" name="codec" value="h264" checked>
+              <span class="ro-label">H.264</span>
+              <span class="ro-badge">~1:150</span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="codec" value="h265">
+              <span class="ro-label">H.265 / HEVC</span>
+              <span class="ro-badge">~1:250</span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="codec" value="h265ai">
+              <span class="ro-label">H.265+ Smart</span>
+              <span class="ro-badge">~1:350</span>
+            </label>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- RESULTS -->
+  <main class="results-panel">
+
+    <!-- KPI STRIP -->
+    <div>
+      <div class="section-header">
+        <div class="section-title">Ключевые показатели</div>
+        <div class="section-badge" id="badge-realtime">в реальном времени</div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Инференсов в секунду</div>
+          <div class="kpi-value" id="kpi-infs">—</div>
+          <div class="kpi-unit">inf/sec</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Поток сырых данных</div>
+          <div class="kpi-value" id="kpi-bandwidth">—</div>
+          <div class="kpi-unit">МБ/сек</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ГБ данных в сутки</div>
+          <div class="kpi-value" id="kpi-daily">—</div>
+          <div class="kpi-unit">ГБ/сутки (до сжатия)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Операций на 1 кадр</div>
+          <div class="kpi-value" id="kpi-gflops">—</div>
+          <div class="kpi-unit">GFLOP/кадр</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Стоимость внедрения</div>
+          <div class="kpi-value" id="kpi-setup">—</div>
+          <div class="kpi-unit">тыс. ₽ (разово)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Операционные затраты</div>
+          <div class="kpi-value" id="kpi-opex">—</div>
+          <div class="kpi-unit">тыс. ₽/год</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Сетевая инфраструктура</div>
+          <div class="kpi-value" id="kpi-network">—</div>
+          <div class="kpi-unit">тыс. ₽ (разово)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Потребление камер (PoE)</div>
+          <div class="kpi-value" id="kpi-cam-poe">—</div>
+          <div class="kpi-unit">Вт суммарно</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PIXEL TAX BAR -->
+    <div class="full-section">
+      <div class="section-header">
+        <div class="section-title">«Налог на пиксель» — из чего складывается нагрузка</div>
+      </div>
+      <div class="pixel-bar-wrap" id="pixel-bars">
+        <!-- filled by JS -->
+      </div>
+      <div class="explainer" style="margin-top: var(--space-4);" id="load-explainer">
+        <strong>Что здесь показано:</strong> каждая строка — один «вход» в расчёт нагрузки. Меняй разрешение, цвет, FPS и наблюдай, как меняются пропорции. <code>пикселей/сек = камеры × FPS × W × H</code> — это прямая связь между настройками камеры и стоимостью эксплуатации.
+      </div>
+    </div>
+
+    <!-- CHARTS ROW -->
+    <div class="analysis-grid">
+      <div class="analysis-card">
+        <h3>Пиксели в секунду: RGB vs Grayscale vs разрешения</h3>
+        <div class="chart-wrap"><canvas id="chart-pixels"></canvas></div>
+      </div>
+      <div class="analysis-card">
+        <h3>Годовые затраты: электричество по компонентам</h3>
+        <div class="chart-wrap"><canvas id="chart-costs"></canvas></div>
+      </div>
+    </div>
+
+    <!-- QUANTIZATION TABLE -->
+    <div class="full-section">
+      <div class="section-header">
+        <div class="section-title">Квантизация: почему это не «пустой звук»</div>
+      </div>
+      <div class="explainer">
+        Квантизация — перевод весов модели из <code>FP32</code> (4 байта на число) в <code>INT8</code> (1 байт) или <code>INT4</code>. Меньше байт → меньше памяти, выше скорость, меньше электричества. Цена: небольшая потеря точности.
+      </div>
+      <table class="quant-table" id="quant-table">
+        <thead>
+          <tr>
+            <th>Формат</th>
+            <th>Размер модели</th>
+            <th>Время инференса</th>
+            <th>VRAM/RAM</th>
+            <th>Потребляемая мощность</th>
+            <th>Потеря точности</th>
+            <th>Стоимость/год</th>
+          </tr>
+        </thead>
+        <tbody id="quant-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- ROI TIMELINE -->
+    <div class="full-section">
+      <div class="section-header">
+        <div class="section-title">Окупаемость: сравнение с ручным мониторингом</div>
+      </div>
+      <div id="roi-timeline-wrap" class="roi-timeline"></div>
+      <div class="explainer" style="margin-top: var(--space-4);" id="roi-explainer"></div>
+    </div>
+
+    <!-- COST BREAKDOWN TABLE -->
+    <div class="full-section">
+      <div class="section-header">
+        <div class="section-title">Детальный расчёт</div>
+      </div>
+      <table class="breakdown-table" id="breakdown-table">
+        <thead>
+          <tr><th>Статья</th><th>Формула</th><th class="num">Сумма, ₽</th></tr>
+        </thead>
+        <tbody id="breakdown-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- VERDICT -->
+    <div id="verdict-box" class="verdict-box">
+      <div class="verdict-icon" id="verdict-icon">⏳</div>
+      <div class="verdict-title" id="verdict-title">Считаю...</div>
+      <div class="verdict-body" id="verdict-body"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ===== DATA =====
+const HW_DATA = {
+  cpu:        { name:'CPU сервер',     cost: 30000,  tdp: 65,   camsPerUnit: 2,   msPerInf: { fp32: 150, int8: 40, int4: 20 } },
+  hailo:      { name:'Hailo-8 ASIC',  cost: 5000,   tdp: 3,    camsPerUnit: 8,   msPerInf: { fp32: null, int8: 3,  int4: 2  } },
+  jetson:     { name:'Jetson Orin NX', cost: 35000,  tdp: 22,   camsPerUnit: 16,  msPerInf: { fp32: 25,  int8: 8,  int4: 5  } },
+  gpu_server: { name:'GPU-сервер L4', cost: 250000, tdp: 72,   camsPerUnit: 64,  msPerInf: { fp32: 10,  int8: 3,  int4: 2  } },
+};
+const QUANT_DATA = {
+  fp32: { label:'FP32', sizeMultiplier: 1,    speedMultiplier: 1,    powerMultiplier: 1,    accLoss: '0%'     },
+  int8: { label:'INT8', sizeMultiplier: 0.25, speedMultiplier: 0.28, powerMultiplier: 0.30, accLoss: '~1-2%'  },
+  int4: { label:'INT4', sizeMultiplier: 0.12, speedMultiplier: 0.15, powerMultiplier: 0.18, accLoss: '~3-7%'  },
+};
+const RES_DATA = {
+  '640x480':   { w: 640,  h: 480  },
+  '1280x720':  { w: 1280, h: 720  },
+  '1920x1080': { w: 1920, h: 1080 },
+  '3840x2160': { w: 3840, h: 2160 },
+};
+const BASE_MODEL_FLOPS_GFLOP = 8.5; // YOLOv8n @ 640x640 ~ 8.5 GFLOPs
+const BASE_MODEL_SIZE_MB = 22; // YOLOv8s FP32 ~22MB
+
+// ===== SCENARIOS =====
+const SCENARIOS = {
+  small:  { cameras:8,  fps:15, skip:3, res:'1280x720',  cs:'3', quant:'int8', hw:'jetson',     elec:5, guard:45,  zones:2, devhours:120, retention:30, codec:'h264' },
+  medium: { cameras:32, fps:15, skip:3, res:'1920x1080', cs:'3', quant:'int8', hw:'jetson',     elec:5, guard:50,  zones:5, devhours:300, retention:30, codec:'h264' },
+  large:  { cameras:64, fps:10, skip:5, res:'1280x720',  cs:'1', quant:'int8', hw:'gpu_server', elec:7, guard:60,  zones:8, devhours:500, retention:14, codec:'h265' },
+  custom: null,
+};
+
+// ===== STATE =====
+let state = { ...SCENARIOS.small, retention: 30, codec: 'h264' };
+let charts = {};
+
+// ===== HELPERS =====
+function fmt(n, decimals = 0) {
+  return n.toLocaleString('ru-RU', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+function fmtK(n) {
+  if (n >= 1e9) return fmt(n / 1e9, 1) + 'G';
+  if (n >= 1e6) return fmt(n / 1e6, 1) + 'M';
+  if (n >= 1e3) return fmt(n / 1e3, 1) + 'K';
+  return fmt(n, 0);
+}
+
+// ===== CALCULATE =====
+function calculate() {
+  const { cameras, fps, skip, res, cs, quant, hw, elec, guard, zones, devhours, retention, codec } = state;
+  const { w, h } = RES_DATA[res];
+  const channels = parseInt(cs);
+  const hwSpec = HW_DATA[hw];
+  const quantSpec = QUANT_DATA[quant];
+
+  // ---- PIXEL / BANDWIDTH ----
+  const pixelsPerFrame = w * h;
+  const bytesPerFrame = pixelsPerFrame * channels;
+  const infsPerSec = cameras * fps / skip;
+  const rawBWMBps = cameras * fps * bytesPerFrame / 1e6;
+  const dailyGB = rawBWMBps * 86400 / 1000;
+
+  // ---- COMPUTE LOAD ----
+  // GFLOPs растёт с разрешением квадратично, grayscale экономит ~38% на первом conv-слое
+  const scaleW = w / 640; const scaleH = h / 640;
+  const channelFactor = channels === 1 ? 0.62 : 1.0;
+  const gflopsPerFrame = BASE_MODEL_FLOPS_GFLOP * scaleW * scaleH * channelFactor * quantSpec.speedMultiplier;
+  const totalGFLOPSPerSec = gflopsPerFrame * infsPerSec;
+
+  // ---- MODEL SIZE ----
+  const modelSizeMB = BASE_MODEL_SIZE_MB * quantSpec.sizeMultiplier;
+
+  // ---- HARDWARE: сколько устройств нужно ----
+  // Базовая ёмкость camsPerUnit задана для 720p RGB, int8, 15fps/skip3
+  // Нагрузка растёт с разрешением, каналами, FPS и падает с квантизацией и пропуском кадров
+  const baseLoadPerCam = (1280 * 720) * 3 * (15 / 3);          // baseline: 720p RGB 5 inf/s
+  const actualLoadPerCam = pixelsPerFrame * channels * (fps / skip) * channelFactor * quantSpec.speedMultiplier;
+  const loadRatio = actualLoadPerCam / baseLoadPerCam;
+  const effectiveCamsPerUnit = Math.max(1, hwSpec.camsPerUnit / loadRatio);
+  const unitsNeeded = Math.ceil(cameras / effectiveCamsPerUnit);
+  const hwCost = unitsNeeded * hwSpec.cost;
+  const devCost = devhours * 3500;
+  // ---- NETWORK INFRASTRUCTURE ----
+  // PoE-коммутаторы: 24-port PoE+ ~20 000 ₽, 48-port ~40 000 ₽
+  // Один свич на 24 камеры (с запасом на uplink-порты)
+  const poeSwitchPorts = 24;
+  const poeSwitch24Cost = 20000;
+  const poeSwitchCount = Math.ceil(cameras / poeSwitchPorts);
+  const poeSwitchCost = poeSwitchCount * poeSwitch24Cost;
+
+  // Агрегирующий свич нужен при >24 камерах (L2/L3 uplink)
+  const aggSwitchCost = cameras > 24 ? 35000 : 0;
+
+  // Кабельная разводка: Cat6 до 100 м — ~3 000 ₽/точка (кабель + монтаж + короб)
+  // Если >64 камер или большая площадь — добавляем медиаконвертеры/оптику
+  const cablingPerCam = cameras > 48 ? 8000 : 3500;  // дальше — оптика дороже
+  const cablingCost = cameras * cablingPerCam;
+
+  // PoE-потребление камер: типовая IP-камера 720p/1080p ~8–15 Вт
+  const camPoeW = channels === 3 ? (w >= 1920 ? 14 : 10) : 8;   // ч/б = меньше сенсорная нагрузка
+  const totalCamPoeW = cameras * camPoeW;
+  // Добавляем к общей нагрузке питания (PoE-свичи тоже потребляют, ~15% сверх камер)
+  const poeSwitchIdleW = poeSwitchCount * 30;  // idle свич ~30 Вт
+  const networkTotalW = totalCamPoeW + poeSwitchIdleW;
+  const networkElecPerYear = networkTotalW * 24 * 365 / 1000 * elec;
+
+  // UPS: оценка по максимальному TDP (точный totalTDP_W считается ниже)
+  const estAiW = unitsNeeded * hwSpec.tdp;
+  const upsCost = Math.ceil((networkTotalW + estAiW) / 1000) * 15000;
+
+  // Итого сетевая инфраструктура (разово)
+  const networkInfraCost = poeSwitchCost + aggSwitchCost + cablingCost + upsCost;
+  const setupCost = hwCost + devCost + networkInfraCost;
+
+  // ---- POWER / ELECTRICITY ----
+  // GPU/CPU: idle ~40% TDP, под нагрузкой до 95%.
+  // ASIC (Hailo): более фиксированное потребление, 55–100% TDP.
+  const hwLoadFactor = hw === 'hailo'
+    ? Math.min(0.55 + loadRatio * 0.35, 1.0)
+    : Math.min(0.40 + loadRatio * 0.55, 1.0);
+  const tdpPerUnit_W = hwSpec.tdp * hwLoadFactor * quantSpec.powerMultiplier;
+  const totalTDP_W = unitsNeeded * tdpPerUnit_W;
+  const annualKWh = totalTDP_W * 24 * 365 / 1000;
+  const annualElecCost = annualKWh * elec;
+
+  // ---- STORAGE (архив сжатого видео) ----
+  // Реальные коэффициенты сжатия видеонаблюдения (типичная сцена с движением ~10%):
+  // H.264: ~150:1 от raw RGB, H.265: ~250:1, H.265+/Smart: ~350:1
+  // Grayscale даёт доп. ~30% экономию (1 канал vs 3)
+  const CODEC_RATIO = { h264: 150, h265: 250, h265ai: 350 };
+  const baseCodecRatio = CODEC_RATIO[codec] || 150;
+  const compressionRatio = channels === 3 ? baseCodecRatio : Math.round(baseCodecRatio * 1.3);
+  const storageMBps = rawBWMBps / compressionRatio;           // МБ/с сжатого потока
+  const archiveSizeGB = storageMBps * 86400 * retention / 1000; // объём архива на диске, ГБ
+  // Стоимость хранения = покупка HDD (≈5 ₽/ГБ), амортизация за 4 года
+  const hddLifeYears = 4;
+  const storageCostPerYear = archiveSizeGB * 5 / hddLifeYears;
+
+  // ---- MAINTENANCE ----
+  const maintenanceCost = hwCost * 0.12;
+
+  // ---- OPEX total ----
+  const opexPerYear = annualElecCost + networkElecPerYear + maintenanceCost + storageCostPerYear;
+
+  // ---- MANUAL ALTERNATIVE ----
+  const manualPerYear = zones * guard * 1000 * 12;
+
+  // ---- INFERENCE LATENCY (с учётом разрешения) ----
+  let msInf = hwSpec.msPerInf[quant];
+  if (msInf === null) msInf = hwSpec.msPerInf['int8'];
+  msInf = msInf * scaleW * scaleH * channelFactor;
+
+  return {
+    cameras, fps, skip, w, h, channels, quant, hw, elec,
+    pixelsPerFrame, bytesPerFrame, infsPerSec, rawBWMBps, dailyGB,
+    gflopsPerFrame, totalGFLOPSPerSec,
+    modelSizeMB,
+    loadRatio, effectiveCamsPerUnit,
+    unitsNeeded, hwCost, devCost, networkInfraCost, poeSwitchCount, poeSwitchCost, aggSwitchCost, cablingCost, upsCost, totalCamPoeW, networkElecPerYear, setupCost,
+    tdpPerUnit_W, totalTDP_W, annualKWh, annualElecCost,
+    storageMBps, archiveSizeGB, compressionRatio, retention, codec, storageCostPerYear,
+    maintenanceCost, opexPerYear,
+    manualPerYear, msInf, guard, zones, devhours,
+  };
+}
+
+// ===== RENDER =====
+function render() {
+  const d = calculate();
+
+  // KPIs
+  document.getElementById('kpi-infs').textContent = fmtK(d.infsPerSec);
+  document.getElementById('kpi-bandwidth').textContent = fmt(d.rawBWMBps, 1);
+  document.getElementById('kpi-daily').textContent = fmt(d.dailyGB, 0);
+  document.getElementById('kpi-gflops').textContent = fmt(d.gflopsPerFrame, 2);
+  document.getElementById('kpi-setup').textContent = fmt(d.setupCost / 1000, 0);
+  document.getElementById('kpi-opex').textContent = fmt(d.opexPerYear / 1000, 0);
+  const elNet = document.getElementById('kpi-network');
+  if (elNet) elNet.textContent = fmt(d.networkInfraCost / 1000, 0);
+  const elPoe = document.getElementById('kpi-cam-poe');
+  if (elPoe) elPoe.textContent = fmt(d.totalCamPoeW, 0);
+
+  // Pixel bars
+  const maxBW = d.rawBWMBps * 1.2;
+  const bars = [
+    { label: `${d.cameras} камер`,  val: d.cameras * d.fps, unit: 'кадр/сек всего', pct: d.cameras / 128, color: 'var(--color-blue)' },
+    { label: `${d.w}×${d.h}`,       val: fmt(d.pixelsPerFrame / 1e6, 2) + 'M', unit: 'пикс/кадр', pct: d.pixelsPerFrame / (3840*2160), color: 'var(--color-primary)' },
+    { label: `${d.channels === 3 ? 'RGB (×3)' : 'Gray (×1)'}`, val: d.bytesPerFrame / 1024 / 1024, unit: 'МБ/кадр', pct: (d.bytesPerFrame / (3840*2160*3)), color: 'var(--color-orange)' },
+    { label: `Поток данных`,         val: fmt(d.rawBWMBps, 1) + ' МБ/с', unit: '', pct: d.rawBWMBps / 5000, color: 'var(--color-error)' },
+    { label: `${d.gflopsPerFrame.toFixed(2)} GFLOPs`, val: fmt(d.totalGFLOPSPerSec, 0), unit: 'GFLOP/сек', pct: d.totalGFLOPSPerSec / 10000, color: 'var(--color-gold)' },
+  ];
+  const pbWrap = document.getElementById('pixel-bars');
+  pbWrap.innerHTML = bars.map(b => {
+    const pct = Math.min(b.pct * 100, 100);
+    return `
+      <div class="pixel-bar-row">
+        <div class="pixel-bar-label">${b.label}</div>
+        <div class="pixel-bar-track">
+          <div class="pixel-bar-fill" style="width:${pct}%;background:${b.color}">
+            <span class="pixel-bar-val">${typeof b.val === 'number' ? fmt(b.val, 1) : b.val}${b.unit ? ' '+b.unit : ''}</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Load explainer
+  const le = document.getElementById('load-explainer');
+  if (le) {
+    const lr = d.loadRatio.toFixed(2);
+    const color = d.loadRatio > 1.5 ? 'var(--color-error)' : d.loadRatio > 0.8 ? 'var(--color-warning)' : 'var(--color-success)';
+    le.innerHTML = `<strong>Коэффициент нагрузки:</strong> <span style="font-family:var(--font-mono);font-weight:700;color:${color}">${lr}×</span> от базового (720p RGB 15fps/skip3). Нужно устройств: <strong>${d.unitsNeeded}</strong> (ёмкость ${d.effectiveCamsPerUnit.toFixed(1)} камер/устройство). <code>пикселей×каналов/сек = ${fmtK(d.pixelsPerFrame * d.channels * (d.fps/d.skip))}</code> — чем больше, тем больше железа и электричества.`;
+  }
+
+  // Charts
+  renderCharts(d);
+
+  // Quantization table
+  const qBody = document.getElementById('quant-tbody');
+  const infBase = d.msInf / QUANT_DATA[d.quant].speedMultiplier * QUANT_DATA['fp32'].speedMultiplier;
+  qBody.innerHTML = Object.entries(QUANT_DATA).map(([k, q]) => {
+    const ms = (infBase * q.speedMultiplier).toFixed(1);
+    const sz = (BASE_MODEL_SIZE_MB * q.sizeMultiplier).toFixed(1);
+    const pw = (d.totalTDP_W / QUANT_DATA[d.quant].powerMultiplier * q.powerMultiplier).toFixed(0);
+    const annualCost = ((pw * 24 * 365 / 1000 * d.elec + d.hwCost * 0.12) / 1000).toFixed(1);
+    const vram = (sz * 2.5).toFixed(0);
+    const active = k === d.quant;
+    return `<tr class="${active ? 'active-row' : ''}">
+      <td><strong>${q.label}</strong>${active ? ' ✓' : ''}</td>
+      <td class="mono">${sz} МБ</td>
+      <td class="mono">${ms} мс</td>
+      <td class="mono">${vram} МБ</td>
+      <td class="mono">${pw} Вт</td>
+      <td class="${parseFloat(q.accLoss) > 0 ? 'red' : 'green'}">${q.accLoss}</td>
+      <td class="mono">${annualCost} тыс. ₽</td>
+    </tr>`;
+  }).join('');
+
+  // ROI Timeline
+  const yearsToShow = 5;
+  const savingsPerYear = d.manualPerYear - d.opexPerYear;
+  const timelineWrap = document.getElementById('roi-timeline-wrap');
+  const maxBarVal = Math.max(d.setupCost, d.manualPerYear * yearsToShow);
+  let rows = `
+    <div class="roi-row">
+      <div class="roi-year" style="color:var(--color-error)">Год 0</div>
+      <div class="roi-bar-track">
+        <div class="roi-bar-fill" style="width:${Math.min(d.setupCost/maxBarVal*100,100)}%;background:var(--color-error)">
+          <span class="roi-bar-text">Внедрение: −${fmt(d.setupCost/1000,0)} тыс.₽</span>
+        </div>
+      </div>
+      <div class="roi-status" style="color:var(--color-error)">−${fmt(d.setupCost/1000,0)} тыс.</div>
+    </div>`;
+
+  let balance = -d.setupCost;
+  let breakeven = null;
+  for (let y = 1; y <= yearsToShow; y++) {
+    balance += savingsPerYear;
+    if (balance >= 0 && !breakeven) breakeven = y;
+    const isPos = balance >= 0;
+    const pct = Math.min(Math.abs(balance) / maxBarVal * 100, 95);
+    const color = isPos ? 'var(--color-success)' : 'var(--color-error)';
+    rows += `
+      <div class="roi-row">
+        <div class="roi-year" style="color:${color}">Год ${y}</div>
+        <div class="roi-bar-track">
+          <div class="roi-bar-fill" style="width:${pct}%;background:${color}">
+            <span class="roi-bar-text">${isPos ? '+' : ''}${fmt(balance/1000,0)} тыс. ₽ нарастающим итогом</span>
+          </div>
+        </div>
+        <div class="roi-status" style="color:${color}">${isPos ? '✅ прибыль' : '🔴 убыток'}</div>
+      </div>`;
+  }
+  timelineWrap.innerHTML = rows;
+
+  // ROI explainer
+  const expEl = document.getElementById('roi-explainer');
+  if (savingsPerYear > 0) {
+    const beMonths = (d.setupCost / (savingsPerYear / 12)).toFixed(0);
+    expEl.innerHTML = `<strong>Экономия в год:</strong> ${fmt(d.manualPerYear/1000,0)} тыс. (ручной мониторинг) − ${fmt(d.opexPerYear/1000,0)} тыс. (OPEX системы) = <strong style="color:var(--color-success)">${fmt(savingsPerYear/1000,0)} тыс. ₽/год</strong>. Срок окупаемости: <strong>${beMonths} месяцев</strong>.`;
+  } else {
+    expEl.innerHTML = `<strong>⚠️ Система не окупается!</strong> OPEX ИИ-системы (${fmt(d.opexPerYear/1000,0)} тыс./год) превышает стоимость ручного мониторинга (${fmt(d.manualPerYear/1000,0)} тыс./год). <strong>Целесообразнее оставить людей.</strong>`;
+  }
+
+  // Breakdown table
+  const bBody = document.getElementById('breakdown-tbody');
+  const rows2 = [
+    ['AI-оборудование', `${d.unitsNeeded} × ${HW_DATA[d.hw].name} × ${fmt(HW_DATA[d.hw].cost)} ₽`, d.hwCost],
+    ['PoE-коммутаторы', `${d.poeSwitchCount} × 24-port PoE+ ~20 000 ₽`, d.poeSwitchCost + d.aggSwitchCost],
+    ['Кабельная разводка', `${d.cameras} точек × Cat6/оптика`, d.cablingCost],
+    ['UPS', `буфер питания`, d.upsCost],
+    ['Разработка и интеграция', `${fmt(d.devhours)} ч × 3 500 ₽/ч`, d.devCost],
+    ['Итого единовременно', '', d.setupCost],
+    ['Электричество (AI-железо) / год', `${fmt(d.totalTDP_W,0)} Вт × 8 760 ч × ${d.elec} ₽/кВт·ч`, d.annualElecCost],
+    ['Электричество (камеры + PoE) / год', `${fmt(d.totalCamPoeW,0)} Вт камеры × 8 760 ч × ${d.elec} ₽/кВт·ч`, d.networkElecPerYear],
+    ['Хранение архива / год', `${fmt(d.storageMBps,2)} МБ/с × ${d.retention} дн → ${fmt(d.archiveSizeGB,0)} ГБ (1:${fmt(d.compressionRatio,0)}), HDD 5 ₽/ГБ ÷ 4 лет`, d.storageCostPerYear],
+    ['Обслуживание / год', `12% от стоимости оборудования`, d.maintenanceCost],
+    ['Итого OPEX / год', '', d.opexPerYear],
+    ['Альтернатива (охрана) / год', `${d.zones} зон × ${fmt(d.guard * 1000)} ₽/мес × 12`, d.manualPerYear],
+  ];
+  bBody.innerHTML = rows2.map((r, i) => {
+    const isSummary = r[0].startsWith('Итого') || r[0].startsWith('Альт');
+    return `<tr>
+      <td ${isSummary ? 'style="font-weight:700"' : ''}>${r[0]}</td>
+      <td style="color:var(--color-text-muted);font-size:var(--text-xs)">${r[1]}</td>
+      <td class="num ${isSummary ? 'highlight' : ''}">${fmt(r[2])} ₽</td>
+    </tr>`;
+  }).join('');
+
+  // Verdict
+  const vBox = document.getElementById('verdict-box');
+  const vIcon = document.getElementById('verdict-icon');
+  const vTitle = document.getElementById('verdict-title');
+  const vBody = document.getElementById('verdict-body');
+  vBox.className = 'verdict-box';
+  if (savingsPerYear <= 0) {
+    vBox.classList.add('stop');
+    vIcon.textContent = '🚫';
+    vTitle.textContent = 'Не внедрять — экономически нецелесообразно';
+    vBody.textContent = `При текущей конфигурации стоимость эксплуатации ИИ-системы (${fmt(d.opexPerYear/1000,0)} тыс. ₽/год) превышает или равна стоимости ручного мониторинга (${fmt(d.manualPerYear/1000,0)} тыс. ₽/год). Кроме того, потребуется разовое вложение ${fmt(d.setupCost/1000,0)} тыс. ₽. Реальный бизнес-кейс здесь отсутствует — изменение конфигурации (меньше камер, более дешёвое железо, большее число охранников) может изменить картину.`;
+  } else {
+    const beMonths = parseFloat((d.setupCost / (savingsPerYear / 12)).toFixed(1));
+    if (beMonths <= 18) {
+      vBox.classList.add('go');
+      vIcon.textContent = '✅';
+      vTitle.textContent = `Внедрять — окупается за ${beMonths} месяцев`;
+      vBody.textContent = `Система экономически оправдана. Единовременные затраты ${fmt(d.setupCost/1000,0)} тыс. ₽ покрываются экономией на ручном мониторинге за ${beMonths} мес. Ежегодная выгода — ${fmt(savingsPerYear/1000,0)} тыс. ₽. Рекомендуется: квантизация INT8, ч/б камеры где возможно, пропуск кадров.`;
+    } else if (beMonths <= 36) {
+      vBox.classList.add('warn');
+      vIcon.textContent = '⚠️';
+      vTitle.textContent = `Рассмотреть — окупается за ${beMonths} месяцев`;
+      vBody.textContent = `Проект потенциально выгоден, но срок окупаемости (${beMonths} мес.) длинный. Оцените дополнительные выгоды: снижение рисков травматизма, страховая экономия, штрафы регулятора. Оптимизируйте конфигурацию: попробуйте INT8-квантизацию, уменьшите разрешение или перейдите на ч/б.`;
+    } else {
+      vBox.classList.add('warn');
+      vIcon.textContent = '🔴';
+      vTitle.textContent = `Не торопиться — окупаемость ${beMonths} месяцев`;
+      vBody.textContent = `Технически система работоспособна, но финансово сомнительна при сроке окупаемости свыше 3 лет. Пересмотрите масштаб: возможно, 16 камер вместо ${d.cameras} или более дешёвое железо (Hailo-8) дадут другую картину.`;
+    }
+  }
+}
+
+function renderCharts(d) {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const tickColor = isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)';
+  const chartDefaults = { font: { family: "'Inter', sans-serif", size: 11 }, color: tickColor };
+
+  // Chart 1: pixels per second for different configs
+  const resLabels = ['480p', '720p', '1080p', '4K'];
+  const resKeys = ['640x480', '1280x720', '1920x1080', '3840x2160'];
+  const ppsRGB = resKeys.map(r => RES_DATA[r].w * RES_DATA[r].h * d.cameras * d.fps * 3 / 1e9);
+  const ppsGray = resKeys.map(r => RES_DATA[r].w * RES_DATA[r].h * d.cameras * d.fps * 1 / 1e9);
+
+  if (charts.pixels) { charts.pixels.destroy(); }
+  charts.pixels = new Chart(document.getElementById('chart-pixels'), {
+    type: 'bar',
+    data: {
+      labels: resLabels,
+      datasets: [
+        { label: 'RGB', data: ppsRGB, backgroundColor: 'rgba(79,152,163,0.85)', borderRadius: 4 },
+        { label: 'Grayscale', data: ppsGray, backgroundColor: 'rgba(79,152,163,0.35)', borderRadius: 4 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { ...chartDefaults, boxWidth: 12 } },
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)} Гб/сек` } }
+      },
+      scales: {
+        x: { grid: { color: gridColor }, ticks: { ...chartDefaults } },
+        y: { grid: { color: gridColor }, ticks: { ...chartDefaults }, title: { display: true, text: 'Гб данных/сек', color: tickColor, font: { size: 10 } } }
+      }
+    }
+  });
+
+  // Chart 2: cost breakdown doughnut
+  if (charts.costs) { charts.costs.destroy(); }
+  charts.costs = new Chart(document.getElementById('chart-costs'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Электро (AI)', 'Электро (камеры+PoE)', 'Хранение архива', 'Обслуживание'],
+      datasets: [{
+        data: [Math.round(d.annualElecCost), Math.round(d.networkElecPerYear), Math.round(d.storageCostPerYear), Math.round(d.maintenanceCost)],
+        backgroundColor: ['rgba(79,152,163,0.85)', 'rgba(79,152,163,0.45)', 'rgba(85,145,199,0.85)', 'rgba(232,175,52,0.85)'],
+        borderWidth: 0,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'bottom', labels: { ...chartDefaults, boxWidth: 12, padding: 12 } },
+        tooltip: { callbacks: { label: ctx => `${ctx.label}: ${fmt(ctx.parsed)} ₽/год` } }
+      }
+    }
+  });
+}
+
+// ===== BIND CONTROLS =====
+function bindControls() {
+  const bind = (id, valId, key, transform = v => v) => {
+    const el = document.getElementById(id);
+    const valEl = document.getElementById(valId);
+    el.addEventListener('input', () => {
+      const v = transform(el.value);
+      state[key] = v;
+      if (valEl) valEl.textContent = el.value;
+      state.scenario = 'custom';
+      updateScenarioPills();
+      render();
+    });
+  };
+
+  bind('ctrl-cameras', 'val-cameras', 'cameras', Number);
+  bind('ctrl-fps', 'val-fps', 'fps', Number);
+  bind('ctrl-skip', 'val-skip', 'skip', Number);
+  bind('ctrl-elec', 'val-elec', 'elec', Number);
+  bind('ctrl-guard', 'val-guard', 'guard', Number);
+  bind('ctrl-zones', 'val-zones', 'zones', Number);
+  bind('ctrl-devhours', 'val-devhours', 'devhours', Number);
+  bind('ctrl-retention', 'val-retention', 'retention', Number);
+
+  document.querySelectorAll('input[name="res"]').forEach(r => {
+    r.addEventListener('change', () => { state.res = r.value; render(); updateRadios(); });
+  });
+  document.querySelectorAll('input[name="cs"]').forEach(r => {
+    r.addEventListener('change', () => { state.cs = r.value; render(); updateRadios(); });
+  });
+  document.querySelectorAll('input[name="quant"]').forEach(r => {
+    r.addEventListener('change', () => { state.quant = r.value; render(); updateRadios(); });
+  });
+  document.querySelectorAll('input[name="hw"]').forEach(r => {
+    r.addEventListener('change', () => { state.hw = r.value; render(); updateRadios(); });
+  });
+  document.querySelectorAll('input[name="codec"]').forEach(r => {
+    r.addEventListener('change', () => { state.codec = r.value; state.scenario = 'custom'; updateScenarioPills(); render(); updateRadios(); });
+  });
+
+  // Scenarios
+  document.querySelectorAll('.scenario-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const sc = pill.dataset.scenario;
+      if (sc === 'custom') return;
+      const cfg = SCENARIOS[sc];
+      Object.assign(state, cfg);
+      applyStateToControls();
+      render();
+      document.querySelectorAll('.scenario-pill').forEach(p => p.classList.toggle('active', p.dataset.scenario === sc));
+    });
+  });
+}
+
+function updateScenarioPills() {
+  document.querySelectorAll('.scenario-pill').forEach(p => p.classList.remove('active'));
+  document.querySelector('[data-scenario="custom"]')?.classList.add('active');
+}
+
+function updateRadios() {
+  document.querySelectorAll('.radio-option').forEach(opt => {
+    const inp = opt.querySelector('input');
+    opt.classList.toggle('selected', inp.checked);
+  });
+}
+
+function applyStateToControls() {
+  const { cameras, fps, skip, res, cs, quant, hw, elec, guard, zones, devhours, retention, codec } = state;
+  document.getElementById('ctrl-cameras').value = cameras; document.getElementById('val-cameras').textContent = cameras;
+  document.getElementById('ctrl-fps').value = fps;         document.getElementById('val-fps').textContent = fps;
+  document.getElementById('ctrl-skip').value = skip;       document.getElementById('val-skip').textContent = skip;
+  document.getElementById('ctrl-elec').value = elec;       document.getElementById('val-elec').textContent = elec;
+  document.getElementById('ctrl-guard').value = guard;     document.getElementById('val-guard').textContent = guard;
+  document.getElementById('ctrl-zones').value = zones;     document.getElementById('val-zones').textContent = zones;
+  document.getElementById('ctrl-devhours').value = devhours; document.getElementById('val-devhours').textContent = devhours;
+  if (document.getElementById('ctrl-retention')) {
+    document.getElementById('ctrl-retention').value = state.retention || 30;
+    document.getElementById('val-retention').textContent = state.retention || 30;
+  }
+  document.querySelectorAll('input[name=codec]').forEach(r => { r.checked = r.value === (state.codec || 'h264'); });
+  document.querySelectorAll('input[name="res"]').forEach(r => r.checked = r.value === res);
+  document.querySelectorAll('input[name="cs"]').forEach(r => r.checked = r.value === cs);
+  document.querySelectorAll('input[name="quant"]').forEach(r => r.checked = r.value === quant);
+  document.querySelectorAll('input[name="hw"]').forEach(r => r.checked = r.value === hw);
+  document.querySelectorAll('input[name="codec"]').forEach(r => r.checked = r.value === (codec || 'h264'));
+  updateRadios();
+}
+
+// ===== THEME TOGGLE =====
+(function(){
+  const btn = document.querySelector('[data-theme-toggle]');
+  const html = document.documentElement;
+  let dark = true;
+  html.setAttribute('data-theme', 'dark');
+  btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`;
+  btn.addEventListener('click', () => {
+    dark = !dark;
+    html.setAttribute('data-theme', dark ? 'dark' : 'light');
+    btn.innerHTML = dark
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`
+      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+    if (charts.pixels) { charts.pixels.destroy(); charts.pixels = null; }
+    if (charts.costs) { charts.costs.destroy(); charts.costs = null; }
+    render();
+  });
+})();
+
+// ===== INIT =====
+bindControls();
+render();
+</script>
+
+</body>
+</html>
